@@ -774,8 +774,8 @@ function LibraryDashboard() {
                   {bookMatches.length > 0 ? (
                     <div className="grid gap-3 lg:grid-cols-2">
                       {bookMatches.map(({ book, score }) => {
-                        const availability = book.availableCopies === 0 ? "Checked out" : book.availableCopies === 1 ? "Limited copies" : "Available";
-                        const availabilityTone = book.availableCopies === 0 ? "status-warning" : book.availableCopies === 1 ? "status-highlight" : "status-success";
+                        const availability = book.physicalCopiesAvailable === 0 ? "Checked out" : book.physicalCopiesAvailable === 1 ? "Limited copies" : "Available";
+                        const availabilityTone = book.physicalCopiesAvailable === 0 ? "status-warning" : book.physicalCopiesAvailable === 1 ? "status-highlight" : "status-success";
                         return (
                           <article key={book.id} className="book-card rounded-2xl border border-border bg-card p-4 shadow-sm">
                             <div className="flex items-start justify-between gap-3">
@@ -805,7 +805,7 @@ function LibraryDashboard() {
                                 {book.shelf}
                               </span>
                               <span className={`rounded-full px-2.5 py-1 text-[0.65rem] font-semibold ${availabilityTone}`}>
-                                {availability} · {book.availableCopies}/{book.totalCopies}
+                                {availability} · {book.physicalCopiesAvailable}/{book.totalCopies}
                               </span>
                             </div>
                           </article>

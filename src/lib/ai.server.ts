@@ -62,7 +62,7 @@ function friendlyGatewayError(error: GatewayError): string {
   return "The AI could not complete this request. Your text is still here; please try again shortly.";
 }
 
-async function collectJson<T>(prompt: string, instructions: string, schema: object, schemaName: string): Promise<AiResult<T>> {
+async function collectJson<T>(prompt: string, instructions: string, schema: Record<string, unknown>, schemaName: string): Promise<AiResult<T>> {
   try {
     const stream = await streamResponse({
       model: "openai/gpt-6-astra",
