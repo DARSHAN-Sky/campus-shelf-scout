@@ -1,4 +1,5 @@
 import { libraryCatalog, libraryZones, type LibraryBook, type LibraryZone } from "./library-data";
+import type { BookRequest } from "./academic-data";
 
 const abbreviationExpansions = [
   ["cnn", "convolutional neural network"],
@@ -158,6 +159,18 @@ export function getZoneRecommendation(
   return destination
     ? { kind: "move", occupancyPercent, destination }
     : { kind: "stay", occupancyPercent };
+}
+
+export function shouldShowEbookFallback(physicalCopiesAvailable: number, ebookAvailable: boolean): boolean {
+  return physicalCopiesAvailable === 0 && ebookAvailable;
+}
+
+export function simulatePhysicalCheckout(physicalCopiesAvailable: number): number {
+  return Math.max(0, Math.floor(physicalCopiesAvailable) - 1);
+}
+
+export function sortBookRequests(requests: BookRequest[]): BookRequest[] {
+  return [...requests].sort((left, right) => right.votes - left.votes);
 }
 
 export function createSeatMap(capacity: number, occupiedSeats: number, seed = 0): boolean[] {
