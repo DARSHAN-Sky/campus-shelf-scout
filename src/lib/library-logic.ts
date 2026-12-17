@@ -173,6 +173,26 @@ export function sortBookRequests(requests: BookRequest[]): BookRequest[] {
   return [...requests].sort((left, right) => right.votes - left.votes);
 }
 
+export function extendMembershipExpiry(expiry: string): string {
+  const next = new Date(expiry);
+  const month = next.getUTCMonth();
+  next.setUTCFullYear(next.getUTCFullYear() + 1);
+  if (next.getUTCMonth() !== month) next.setUTCDate(0);
+  return next.toISOString();
+}
+
+export function recommendFromLoans(borrowedIds: string[]): LibraryBook[] {
+  const loans = libraryCatalog.filter((book) => borrowedIds.includes(book.id));
+  const query = loans.flatMap((book) => [book.courseCode, ...book.topics]).join(" ");
+  return rankBooks(query, libraryCatalog.filter((book) => !borrowedIds.includes(book.id)))
+    .filter((match) => match.score > 0).slice(0, 3).map((match) => match.book);
+}
+
+export function upvoteRequest(requests: BookRequest[], votedIds: string[], id: string): { requests: BookRequest[]; votedIds: string[] } {
+  if (votedIds.includes(id) || !requests.some((request) => request.id === id)) return { requests, votedIds };
+  return { requests: requests.map((request) => request.id === id ? { ...request, votes: request.votes + 1 } : request), votedIds: [...votedIds, id] };
+}
+
 export function createSeatMap(capacity: number, occupiedSeats: number, seed = 0): boolean[] {
   const safeCapacity = Math.max(0, Math.floor(capacity));
   const safeOccupied = Math.min(safeCapacity, Math.max(0, Math.floor(occupiedSeats)));

@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowUp, BookPlus, CheckCircle2, MessageSquarePlus, PackageCheck, ThumbsUp } from "lucide-react";
 import { z } from "zod";
 
 import { initialBookRequests, type BookRequest } from "@/lib/academic-data";
-import { sortBookRequests } from "@/lib/library-logic";
+import { sortBookRequests, upvoteRequest } from "@/lib/library-logic";
 
 const requestSchema = z.object({
   title: z.string().trim().min(2, "Enter a book title.").max(160),
@@ -15,7 +15,7 @@ const requestSchema = z.object({
 
 const inputClassName = "mt-2 h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-hidden placeholder:text-muted-foreground focus:border-ring focus:ring-3 focus:ring-ring/20";
 
-export function FeedbackPanel({ initialTitle = "" }: { initialTitle?: string }) {
+export function FeedbackPanel({ initialTitle = "", suggestionVersion = 0 }: { initialTitle?: string; suggestionVersion?: number }) {
   const [requests, setRequests] = useState<BookRequest[]>(initialBookRequests);
   const [votedIds, setVotedIds] = useState<Set<string>>(new Set());
   const [title, setTitle] = useState(initialTitle);
@@ -25,6 +25,7 @@ export function FeedbackPanel({ initialTitle = "" }: { initialTitle?: string }) 
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  useEffect(() => { setTitle(initialTitle.slice(0, 160)); setSubmitted(false); setError(""); }, [initialTitle, suggestionVersion]);
 
   function submitRequest(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,19 +47,15 @@ export function FeedbackPanel({ initialTitle = "" }: { initialTitle?: string }) 
   }
 
   function toggleVote(id: string) {
-    const alreadyVoted = votedIds.has(id);
-    setRequests((current) => current.map((request) => request.id === id ? { ...request, votes: Math.max(0, request.votes + (alreadyVoted ? -1 : 1)) } : request));
-    setVotedIds((current) => {
-      const next = new Set(current);
-      if (alreadyVoted) next.delete(id); else next.add(id);
-      return next;
-    });
+    const next = upvoteRequest(requests, [...votedIds], id);
+    setRequests(next.requests);
+    setVotedIds(new Set(next.votedIds));
   }
 
   return (
     <section id="panel-feedback" role="tabpanel" aria-labelledby="tab-feedback" tabIndex={0} className="space-y-5 pb-12">
-      <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-[0.66rem] font-semibold uppercase tracking-[0.15em] text-primary">Student voice</p><h2 className="mt-1 text-xl font-semibold tracking-tight">Feedback &amp; Book Requests</h2><p className="mt-1 text-sm text-muted-foreground">Suggest a useful title, then support requests from other students.</p></div><span className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground">Demo board · this session only</span></div>
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(300px,0.72fr)_minmax(0,1.28fr)]">
+      <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-[0.66rem] font-semibold uppercase tracking-[0.15em] text-primary">Student voice</p><h2 className="mt-1 text-xl font-semibold tracking-tight">Feedback &amp; Book Requests</h2><p className="mt-1 text-sm text-muted-foreground">Suggest a useful title, then support requests from other students.</p></div><span className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground">Session-only demo · resets on reload</span></div>
+      <div className="grid items-start gap-5">
         <form onSubmit={submitRequest} className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary"><BookPlus aria-hidden="true" className="h-5 w-5" /></span><div><h3 className="text-base font-semibold">Suggest a book</h3><p className="mt-1 text-xs text-muted-foreground">Tell the library what would help your studies.</p></div></div>
           <div className="mt-5 grid gap-4">
@@ -74,7 +71,7 @@ export function FeedbackPanel({ initialTitle = "" }: { initialTitle?: string }) 
         </form>
 
         <article className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4"><div><h3 className="text-base font-semibold">Live Student Request Board</h3><p className="mt-1 text-xs text-muted-foreground">Most-upvoted requests move to the top automatically.</p></div><span className="rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">{requests.length} requests</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4"><div><h3 className="text-base font-semibold">Live Student Request Board</h3><p className="mt-1 text-xs text-muted-foreground">Most-upvoted requests move to the top automatically. One upvote per request in this session.</p></div><span className="rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">{requests.length} requests</span></div>
           <div className="mt-4 grid gap-3">
             {sortBookRequests(requests).map((request, index) => {
               const voted = votedIds.has(request.id);
@@ -83,7 +80,7 @@ export function FeedbackPanel({ initialTitle = "" }: { initialTitle?: string }) 
                 <div key={request.id} className="rounded-xl border border-border bg-background p-4">
                   <div className="flex items-start gap-3">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-muted text-xs font-bold text-muted-foreground">{index + 1}</span>
-                    <div className="min-w-0 flex-1"><div className="flex flex-wrap items-start justify-between gap-2"><div><h4 className="text-sm font-semibold leading-snug">{request.title}</h4><p className="mt-1 text-xs text-muted-foreground">{request.author}</p></div><RequestStatus status={status} /></div><p className="mt-3 text-xs leading-relaxed text-muted-foreground">{request.reason}</p><div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3"><span className="text-[0.68rem] font-medium text-muted-foreground">{request.subject} · {request.requestType}</span><button type="button" aria-pressed={voted} aria-label={`${voted ? "Remove upvote from" : "Upvote"} ${request.title}`} onClick={() => toggleVote(request.id)} className={`inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition-colors ${voted ? "border-primary/30 bg-primary/10 text-primary" : "border-border bg-card text-foreground hover:bg-muted"}`}><ThumbsUp aria-hidden="true" className="h-3.5 w-3.5" />{voted ? "Upvoted" : "Upvote"}<span className="tabular-nums">{request.votes}</span><ArrowUp aria-hidden="true" className="h-3 w-3" /></button></div></div>
+                    <div className="min-w-0 flex-1"><div className="flex flex-wrap items-start justify-between gap-2"><div><h4 className="text-sm font-semibold leading-snug">{request.title}</h4><p className="mt-1 text-xs text-muted-foreground">{request.author}</p></div><RequestStatus status={status} /></div><p className="mt-3 text-xs leading-relaxed text-muted-foreground">{request.reason}</p><div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3"><span className="text-[0.68rem] font-medium text-muted-foreground">{request.subject} · {request.requestType}</span><button type="button" aria-pressed={voted} disabled={voted} aria-label={`${voted ? "Upvoted" : "Upvote"} ${request.title}`} onClick={() => toggleVote(request.id)} className={`inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition-colors ${voted ? "border-primary/30 bg-primary/10 text-primary" : "border-border bg-card text-foreground hover:bg-muted"}`}><ThumbsUp aria-hidden="true" className="h-3.5 w-3.5" />{voted ? "Upvoted" : "Upvote"}<span className="tabular-nums">{request.votes}</span><ArrowUp aria-hidden="true" className="h-3 w-3" /></button></div></div>
                   </div>
                 </div>
               );

@@ -11,6 +11,8 @@ import {
   ChevronRight,
   CircleAlert,
   Clock3,
+  CreditCard,
+  MessageSquarePlus,
   FileText,
   GraduationCap,
   LibraryBig,
@@ -33,13 +35,17 @@ import {
   type ScenarioId,
 } from "@/lib/library-data";
 import { createSeatMap, extractSyllabusTopics, getZoneRecommendation, rankBooks } from "@/lib/library-logic";
+import { MembershipPanel } from "@/components/membership-panel";
+import { FeedbackPanel } from "@/components/feedback-panel";
 
-type DashboardTab = "occupancy" | "catalog" | "architecture";
+type DashboardTab = "occupancy" | "catalog" | "architecture" | "membership" | "feedback";
 type ActiveScenario = ScenarioId | "custom";
 
 const dashboardTabs: { id: DashboardTab; label: string; shortLabel: string; icon: LucideIcon }[] = [
   { id: "occupancy", label: "Live seat tracker", shortLabel: "Seat tracker", icon: Activity },
   { id: "catalog", label: "Book & syllabus finder", shortLabel: "Book finder", icon: BookOpen },
+  { id: "membership", label: "Membership & Reminders", shortLabel: "Membership & Reminders", icon: CreditCard },
+  { id: "feedback", label: "Feedback & Requests", shortLabel: "Feedback & Requests", icon: MessageSquarePlus },
   { id: "architecture", label: "AI architecture & tools", shortLabel: "AI workflow", icon: Workflow },
 ];
 
@@ -79,6 +85,7 @@ function MetricCard({
 
 function LibraryDashboard() {
   const [activeTab, setActiveTab] = useState<DashboardTab>("occupancy");
+  const [suggestion, setSuggestion] = useState({ title: "", version: 0 });
   const [demoMode, setDemoMode] = useState(true);
   const [zoneId, setZoneId] = useState<LibraryZone["id"]>("main");
   const [activeScenario, setActiveScenario] = useState<ActiveScenario>("quiet");
@@ -222,6 +229,7 @@ function LibraryDashboard() {
                       : "text-sidebar-foreground/75 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
                   }`}
                   onClick={() => setActiveTab(tab.id)}
+
                 >
                   <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
                   <span className="min-w-0 flex-1">{tab.shortLabel}</span>
@@ -347,6 +355,14 @@ function LibraryDashboard() {
                   tabIndex={isSelected ? 0 : -1}
                   className={`dashboard-tab ${isSelected ? "is-active" : ""}`}
                   onClick={() => setActiveTab(tab.id)}
+                  onKeyDown={(event) => {
+                    const index = dashboardTabs.findIndex((item) => item.id === tab.id);
+                    const nextIndex = event.key === "ArrowRight" ? (index + 1) % dashboardTabs.length : event.key === "ArrowLeft" ? (index - 1 + dashboardTabs.length) % dashboardTabs.length : event.key === "Home" ? 0 : event.key === "End" ? dashboardTabs.length - 1 : -1;
+                    if (nextIndex < 0) return;
+                    event.preventDefault();
+                    const next = dashboardTabs[nextIndex];
+                    if (next) { setActiveTab(next.id); document.getElementById(`tab-${next.id}`)?.focus(); }
+                  }}
                 >
                   <Icon aria-hidden="true" className="h-4 w-4" />
                   {tab.label}
@@ -821,10 +837,17 @@ function LibraryDashboard() {
                       </p>
                     </div>
                   )}
+                  <button type="button" onClick={() => {
+                    setSuggestion((current) => ({ title: searchText.trim() || appliedSearch.trim(), version: current.version + 1 }));
+                    setActiveTab("feedback");
+                  }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/35 bg-primary/5 px-4 text-sm font-semibold text-primary transition-colors hover:bg-primary/10">Can't find a book? Suggest it</button>
                 </div>
               </div>
             </section>
           )}
+
+          <div hidden={activeTab !== "membership"}><MembershipPanel /></div>
+          <div hidden={activeTab !== "feedback"}><FeedbackPanel initialTitle={suggestion.title} suggestionVersion={suggestion.version} /></div>
 
           {activeTab === "architecture" && (
             <section id="panel-architecture" role="tabpanel" aria-labelledby="tab-architecture" tabIndex={0} className="space-y-5 pb-12">

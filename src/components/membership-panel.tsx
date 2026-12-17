@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BadgeCheck, Bell, BookOpen, CalendarDays, CreditCard, Mail, MessageSquareText, RefreshCw, Sparkles } from "lucide-react";
 
 import { libraryCatalog } from "@/lib/library-data";
+import { extendMembershipExpiry, recommendFromLoans } from "@/lib/library-logic";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -10,18 +11,20 @@ export function MembershipPanel() {
   const [emailAlerts, setEmailAlerts] = useState(true);
   const [smsAlerts, setSmsAlerts] = useState(false);
   const [renewed, setRenewed] = useState(false);
-  const daysLeft = Math.max(0, Math.ceil((new Date(expiryDate).getTime() - Date.now()) / DAY_MS));
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => { setNow(Date.now()); }, []);
+  const daysLeft = now === null ? 0 : Math.max(0, Math.ceil((new Date(expiryDate).getTime() - now) / DAY_MS));
   const formattedExpiry = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(expiryDate));
   const borrowedBooks = useMemo(() => [
-    { book: libraryCatalog[0]!, due: "22 Dec 2026", dueLabel: "6 days left" },
-    { book: libraryCatalog[5]!, due: "28 Dec 2026", dueLabel: "12 days left" },
-    { book: libraryCatalog[9]!, due: "4 Jan 2027", dueLabel: "19 days left" },
+    { book: libraryCatalog[0]!, due: "2026-12-22" },
+    { book: libraryCatalog[5]!, due: "2026-12-28" },
+    { book: libraryCatalog[9]!, due: "2027-01-04" },
   ], []);
-  const recommendations = [libraryCatalog[1]!, libraryCatalog[10]!, libraryCatalog[3]!];
+  const recommendations = useMemo(() => recommendFromLoans(borrowedBooks.map(({ book }) => book.id)), [borrowedBooks]);
 
   function renewMembership() {
-    const nextExpiry = new Date(Date.now() + 365 * DAY_MS);
-    setExpiryDate(nextExpiry.toISOString());
+    setExpiryDate((current) => extendMembershipExpiry(current));
+    setNow(Date.now());
     setRenewed(true);
   }
 
@@ -53,7 +56,7 @@ export function MembershipPanel() {
           <article className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-warning/15 text-warning-foreground"><CalendarDays aria-hidden="true" className="h-5 w-5" /></span><div><h3 className="text-base font-semibold">Membership expiry</h3><p className="mt-1 text-xs text-muted-foreground">{daysLeft} days remaining · {formattedExpiry}</p></div></div>
-              <button type="button" onClick={renewMembership} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"><RefreshCw aria-hidden="true" className="h-4 w-4" />Renew Membership</button>
+                <button type="button" onClick={renewMembership} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"><RefreshCw aria-hidden="true" className="h-4 w-4" />Renew Membership (Simulation)</button>
             </div>
             <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Membership year elapsed" aria-valuemin={0} aria-valuemax={365} aria-valuenow={Math.min(365, daysLeft)}><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${Math.min(100, (daysLeft / 365) * 100)}%` }} /></div>
             {renewed && <p role="status" className="mt-3 rounded-xl bg-success/10 px-3 py-2 text-xs font-medium text-success">Membership renewed for one year. This is a simulation; no payment was collected.</p>}
@@ -62,7 +65,11 @@ export function MembershipPanel() {
           <article className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
             <div className="flex items-center justify-between gap-3"><div><h3 className="text-base font-semibold">Active borrowed books</h3><p className="mt-1 text-xs text-muted-foreground">3 current loans · demo circulation data</p></div><BookOpen aria-hidden="true" className="h-5 w-5 text-primary" /></div>
             <div className="mt-4 grid gap-3">
-              {borrowedBooks.map(({ book, due, dueLabel }) => <div key={book.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-4"><div><p className="text-sm font-semibold">{book.title}</p><p className="mt-1 text-xs text-muted-foreground">{book.shelf} · Due {due}</p></div><span className="rounded-full bg-warning/15 px-2.5 py-1 text-[0.68rem] font-semibold text-warning-foreground">{dueLabel}</span></div>)}
+              {borrowedBooks.map(({ book, due }) => {
+                const days = now === null ? null : Math.ceil((new Date(`${due}T23:59:59Z`).getTime() - now) / DAY_MS);
+                const dueLabel = days === null ? "Calculating…" : days < 0 ? `${Math.abs(days)} days overdue` : days === 0 ? "Due today" : `${days} days left`;
+                return <div key={book.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-4"><div><p className="text-sm font-semibold">{book.title}</p><p className="mt-1 text-xs text-muted-foreground">{book.shelf} · Due {new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(due))}</p></div><span className="rounded-full bg-warning/15 px-2.5 py-1 text-[0.68rem] font-semibold text-warning-foreground">{dueLabel}</span></div>;
+              })}
             </div>
           </article>
         </div>
@@ -74,7 +81,7 @@ export function MembershipPanel() {
               <ReminderToggle icon={Mail} label="Email alerts" detail="3 days before a due date" checked={emailAlerts} onChange={setEmailAlerts} />
               <ReminderToggle icon={MessageSquareText} label="SMS alerts" detail="On the morning of a due date" checked={smsAlerts} onChange={setSmsAlerts} />
             </div>
-            <p className="mt-4 rounded-xl bg-muted/70 p-3 text-[0.68rem] leading-relaxed text-muted-foreground">Preferences are interactive demo settings only. No email or SMS messages are sent.</p>
+            <p className="mt-4 rounded-xl bg-muted/70 p-3 text-[0.68rem] leading-relaxed text-muted-foreground">Session-only demo: settings and renewal reset on reload. No email or SMS messages are sent.</p>
           </article>
 
           <article className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
@@ -94,7 +101,7 @@ function ReminderToggle({ icon: Icon, label, detail, checked, onChange }: { icon
     <div className="flex items-center gap-3 rounded-xl border border-border bg-background p-3.5">
       <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
       <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{label}</p><p className="mt-0.5 text-[0.68rem] text-muted-foreground">{detail}</p></div>
-      <button type="button" role="switch" aria-label={label} aria-checked={checked} onClick={() => onChange(!checked)} className={`settings-switch ${checked ? "is-on" : ""}`}><span className="settings-switch-thumb" /></button>
+      <button type="button" role="switch" aria-label={label} aria-checked={checked} onClick={() => onChange(!checked)} className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${checked ? "border-primary bg-primary" : "border-border bg-muted"}`}><span className={`h-4 w-4 rounded-full bg-card shadow-sm transition-transform ${checked ? "translate-x-6" : "translate-x-1"}`} /></button>
     </div>
   );
 }

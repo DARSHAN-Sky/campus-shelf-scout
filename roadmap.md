@@ -1,9 +1,11 @@
-# RTC Smart Library expansion
+# RTC Smart Library current work
 
-- [ ] Add AI Teacher with subject/unit selection, step-by-step tutoring, and three practice questions.
-- [ ] Add AI Important Question Predictor with syllabus input and 2/8/16-mark groups.
-- [ ] Add Membership & Reminders with digital card, loans, recommendations, alerts, and renewal simulation.
-- [ ] Add physical/eBook inventory, checkout simulation, zero-wait fallback, and Open Library search.
-- [ ] Add Feedback & Requests form, sortable request board, and upvoting.
-- [ ] Update navigation, responsive styling, metadata, and AI architecture summary.
-- [ ] Add focused rule tests and verify key desktop/mobile flows.
+- [x] Connect Membership & Reminders and Feedback & Requests in matching sidebar/top tabs.
+- [x] Use dummy student data with session-only settings and requests (user confirmed).
+- [x] Extend membership expiry by one calendar year, calculate loan due dates, and recommend books from borrowed subjects.
+- [x] Add one-upvote-per-request behavior and descending vote sorting.
+- [x] Connect Book Finder suggestion action to prefilled request form.
+- [x] Verify renewal, SMS alerts, request submission/upvotes, navigation, suggestion prefill, validation, and reload reset; all 11 tests passed.
+
+## Earlier expansion outside this request
+- AI Teacher / Important Question Predictor and expanded eBook finder integration remain outside this membership/request task.
