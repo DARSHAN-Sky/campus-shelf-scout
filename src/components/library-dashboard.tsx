@@ -37,13 +37,17 @@ import {
 import { createSeatMap, extractSyllabusTopics, getZoneRecommendation, rankBooks } from "@/lib/library-logic";
 import { MembershipPanel } from "@/components/membership-panel";
 import { FeedbackPanel } from "@/components/feedback-panel";
+import { BookFinder } from "@/components/book-finder";
+import { AiTeacher, QuestionPredictor } from "@/components/study-tools";
 
-type DashboardTab = "occupancy" | "catalog" | "architecture" | "membership" | "feedback";
+type DashboardTab = "occupancy" | "catalog" | "architecture" | "membership" | "feedback" | "teacher" | "predictor";
 type ActiveScenario = ScenarioId | "custom";
 
 const dashboardTabs: { id: DashboardTab; label: string; shortLabel: string; icon: LucideIcon }[] = [
   { id: "occupancy", label: "Live seat tracker", shortLabel: "Seat tracker", icon: Activity },
   { id: "catalog", label: "Book & syllabus finder", shortLabel: "Book finder", icon: BookOpen },
+  { id: "teacher", label: "AI Teacher", shortLabel: "AI Teacher", icon: BookOpen },
+  { id: "predictor", label: "AI Question Predictor", shortLabel: "Predictor", icon: Workflow },
   { id: "membership", label: "Membership & Reminders", shortLabel: "Membership & Reminders", icon: CreditCard },
   { id: "feedback", label: "Feedback & Requests", shortLabel: "Feedback & Requests", icon: MessageSquarePlus },
   { id: "architecture", label: "AI architecture & tools", shortLabel: "AI workflow", icon: Workflow },
@@ -658,194 +662,16 @@ function LibraryDashboard() {
           )}
 
           {activeTab === "catalog" && (
-            <section id="panel-catalog" role="tabpanel" aria-labelledby="tab-catalog" tabIndex={0} className="space-y-5 pb-12">
-              <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
-                <div>
-                  <p className="text-sm font-semibold">Find your next study resource</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Search in your own words, paste a syllabus, or add a text-based PDF.
-                  </p>
-                </div>
-                <span className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground">
-                  {libraryCatalog.length} sample titles
-                </span>
-              </div>
-
-              <form onSubmit={handleSearchSubmit} className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-3 shadow-sm sm:flex-row sm:p-2.5">
-                <label className="sr-only" htmlFor="catalog-search">Search the catalog</label>
-                <div className="flex min-w-0 flex-1 items-center gap-3 px-2 sm:px-3">
-                  <Search aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground" />
-                  <input
-                    id="catalog-search"
-                    className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-hidden placeholder:text-muted-foreground"
-                    type="search"
-                    value={searchText}
-                    onChange={(event) => setSearchText(event.currentTarget.value)}
-                    placeholder="Try “NLP books about language models” or “CNN image detection”"
-                  />
-                </div>
-                <button type="submit" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
-                  <Search aria-hidden="true" className="h-4 w-4" />
-                  Search catalog
-                </button>
-              </form>
-
-              <div className="grid items-start gap-5 xl:grid-cols-[minmax(300px,0.82fr)_minmax(0,1.35fr)]">
-                <article className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
-                  <div className="flex items-start gap-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-highlight/50 text-highlight-foreground">
-                      <FileText aria-hidden="true" className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <h2 className="text-lg font-semibold">Match a syllabus</h2>
-                      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                        Paste topics or start with a sample. Exact shelf locations appear in each match.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    {syllabusPresets.map((preset) => (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        className="preset-chip"
-                        onClick={() => {
-                          setSyllabusText(preset.text);
-                          setAppliedSearch(preset.text);
-                          setResultSource(preset.label);
-                          setPdfStatus("");
-                        }}
-                      >
-                        <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
-                        {preset.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <label htmlFor="syllabus-text" className="mt-5 block text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                    Syllabus topics or course outline
-                  </label>
-                  <textarea
-                    id="syllabus-text"
-                    className="mt-2 min-h-40 w-full resize-y rounded-xl border border-input bg-background px-3.5 py-3 text-sm leading-relaxed outline-hidden transition-shadow placeholder:text-muted-foreground focus:border-ring focus:ring-3 focus:ring-ring/20"
-                    value={syllabusText}
-                    onChange={(event) => setSyllabusText(event.currentTarget.value)}
-                    placeholder="Paste topics such as neural networks, image segmentation, linear algebra…"
-                  />
-
-                  <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto]">
-                    <button
-                      type="button"
-                      disabled={!syllabusText.trim() || isReadingPdf}
-                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-                      onClick={handleSyllabusMatch}
-                    >
-                      <BookMarked aria-hidden="true" className="h-4 w-4" />
-                      Match syllabus to books
-                    </button>
-                    <label className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted">
-                      <Upload aria-hidden="true" className="h-4 w-4" />
-                      {isReadingPdf ? "Reading PDF…" : "Add PDF"}
-                      <input
-                        aria-label="Upload syllabus PDF"
-                        className="sr-only"
-                        type="file"
-                        accept="application/pdf,.pdf"
-                        disabled={isReadingPdf}
-                        onChange={handlePdfUpload}
-                      />
-                    </label>
-                  </div>
-                  <p className="mt-2 text-[0.68rem] leading-relaxed text-muted-foreground">
-                    PDF text is extracted in this browser and is not saved. Scanned PDFs need selectable text.
-                  </p>
-                  {pdfStatus && (
-                    <p role="status" className="mt-3 rounded-lg bg-muted px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-                      {pdfStatus}
-                    </p>
-                  )}
-                </article>
-
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-end justify-between gap-3">
-                    <div>
-                      <h2 className="text-lg font-semibold">Recommended books</h2>
-                      <p className="mt-1 text-xs text-muted-foreground">{resultSource} · abbreviation-aware topic matching</p>
-                    </div>
-                    <span className="rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
-                      {bookMatches.length} {bookMatches.length === 1 ? "match" : "matches"}
-                    </span>
-                  </div>
-
-                  {appliedSearch && extractedTopics.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-4 py-3">
-                      <span className="mr-1 text-xs font-semibold text-muted-foreground">Topics found</span>
-                      {extractedTopics.map((topic) => (
-                        <span key={topic} className="rounded-full bg-muted px-2.5 py-1 text-[0.68rem] font-medium text-foreground">{topic}</span>
-                      ))}
-                    </div>
-                  )}
-
-                  {bookMatches.length > 0 ? (
-                    <div className="grid gap-3 lg:grid-cols-2">
-                      {bookMatches.map(({ book, score }) => {
-                        const availability = book.physicalCopiesAvailable === 0 ? "Checked out" : book.physicalCopiesAvailable === 1 ? "Limited copies" : "Available";
-                        const availabilityTone = book.physicalCopiesAvailable === 0 ? "status-warning" : book.physicalCopiesAvailable === 1 ? "status-highlight" : "status-success";
-                        return (
-                          <article key={book.id} className="book-card rounded-2xl border border-border bg-card p-4 shadow-sm">
-                            <div className="flex items-start justify-between gap-3">
-                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                                <BookOpen aria-hidden="true" className="h-[18px] w-[18px]" />
-                              </span>
-                              {appliedSearch && score > 0 ? (
-                                <span className="rounded-full bg-success/10 px-2.5 py-1 text-[0.66rem] font-semibold text-success">
-                                  {Math.round(score * 100)}% match
-                                </span>
-                              ) : (
-                                <span className="rounded-full bg-muted px-2.5 py-1 text-[0.66rem] font-semibold text-muted-foreground">
-                                  {book.courseCode}
-                                </span>
-                              )}
-                            </div>
-                            <h3 className="mt-3 text-sm font-semibold leading-snug">{book.title}</h3>
-                            <p className="mt-1.5 text-xs text-muted-foreground">{book.author}</p>
-                            <div className="mt-3 flex flex-wrap gap-1.5">
-                              {book.topics.slice(0, 3).map((topic) => (
-                                <span key={topic} className="rounded-md bg-muted px-2 py-1 text-[0.64rem] text-muted-foreground">{topic}</span>
-                              ))}
-                            </div>
-                            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                              <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                                <MapPin aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
-                                {book.shelf}
-                              </span>
-                              <span className={`rounded-full px-2.5 py-1 text-[0.65rem] font-semibold ${availabilityTone}`}>
-                                {availability} · {book.physicalCopiesAvailable}/{book.totalCopies}
-                              </span>
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
-                      <Search aria-hidden="true" className="mx-auto h-7 w-7 text-muted-foreground" />
-                      <h3 className="mt-3 text-sm font-semibold">No close catalog matches yet</h3>
-                      <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
-                        Try a course abbreviation such as CNN, NLP, ML, CV, or DSA, or add a few syllabus topics.
-                      </p>
-                    </div>
-                  )}
-                  <button type="button" onClick={() => {
-                    setSuggestion((current) => ({ title: searchText.trim() || appliedSearch.trim(), version: current.version + 1 }));
-                    setActiveTab("feedback");
-                  }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/35 bg-primary/5 px-4 text-sm font-semibold text-primary transition-colors hover:bg-primary/10">Can't find a book? Suggest it</button>
-                </div>
-              </div>
+            <section id="panel-catalog" role="tabpanel" aria-labelledby="tab-catalog" tabIndex={0} className="pb-12">
+              <BookFinder onSuggestBook={(title) => {
+                setSuggestion((current) => ({ title, version: current.version + 1 }));
+                setActiveTab("feedback");
+              }} />
             </section>
           )}
 
+          <div hidden={activeTab !== "teacher"}><AiTeacher /></div>
+          <div hidden={activeTab !== "predictor"}><QuestionPredictor /></div>
           <div hidden={activeTab !== "membership"}><MembershipPanel /></div>
           <div hidden={activeTab !== "feedback"}><FeedbackPanel initialTitle={suggestion.title} suggestionVersion={suggestion.version} /></div>
 

@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import {
   BadgeCheck,
   BrainCircuit,
@@ -13,7 +12,7 @@ import {
 } from "lucide-react";
 
 import { academicSubjects } from "@/lib/academic-data";
-import { askAiTeacher, predictExamQuestions } from "@/lib/ai.functions";
+import { askAiTeacher, predictExamQuestions } from "@/lib/demo-ai";
 
 interface TutorResult {
   explanation: string;
@@ -49,7 +48,7 @@ function ToolHeading({ icon: Icon, eyebrow, title, description }: { icon: typeof
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{description}</p>
         </div>
       </div>
-      <span className="rounded-full border border-success/20 bg-success/5 px-3 py-1.5 text-xs font-semibold text-success">AI powered</span>
+      <span className="rounded-full border border-success/20 bg-success/5 px-3 py-1.5 text-xs font-semibold text-success">Demo: sample content</span>
     </div>
   );
 }
@@ -62,7 +61,7 @@ export function AiTeacher() {
   const [practiceQuestions, setPracticeQuestions] = useState<string[]>([]);
   const [loading, setLoading] = useState<"answer" | "practice" | null>(null);
   const [error, setError] = useState("");
-  const runTeacher = useServerFn(askAiTeacher);
+  const runTeacher = askAiTeacher;
 
   const subject = academicSubjects.find((item) => item.id === subjectId) ?? academicSubjects[0]!;
   const unit = subject.units.find((item) => item.id === unitId) ?? subject.units[0]!;
@@ -147,7 +146,7 @@ export function AiTeacher() {
             {loading === "answer" ? "Building your explanation…" : "Explain step by step"}
           </button>
           {error && <p role="alert" className="mt-3 rounded-xl bg-destructive/10 px-3 py-2.5 text-xs leading-relaxed text-destructive">{error}</p>}
-          <p className="mt-3 text-[0.68rem] leading-relaxed text-muted-foreground">AI explanations can make mistakes. Verify important details with your textbook or faculty.</p>
+          <p className="mt-3 text-[0.68rem] leading-relaxed text-muted-foreground">These are built-in sample answers. Verify important details with your textbook or faculty.</p>
         </div>
 
         <div className="min-h-[28rem] rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
@@ -167,7 +166,7 @@ export function AiTeacher() {
             <div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
                 <div><p className="text-xs font-semibold text-primary">{subject.code} · {unit.name}</p><h3 className="mt-1 text-lg font-semibold">Guided explanation</h3></div>
-                <BadgeCheck aria-label="Structured AI response" className="h-6 w-6 text-success" />
+                <BadgeCheck aria-label="Sample answer" className="h-6 w-6 text-success" />
               </div>
               <p className="mt-5 text-sm leading-7 text-foreground">{result.explanation}</p>
               <div className="mt-5 grid gap-3">
@@ -210,7 +209,7 @@ export function QuestionPredictor() {
   const [result, setResult] = useState<PredictorResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const runPredictor = useServerFn(predictExamQuestions);
+  const runPredictor = predictExamQuestions;
 
   const subject = academicSubjects.find((item) => item.id === subjectId) ?? academicSubjects[0]!;
   const unit = subject.units.find((item) => item.id === unitId) ?? subject.units[0]!;
@@ -262,7 +261,7 @@ export function QuestionPredictor() {
         <label htmlFor="predictor-syllabus" className="mt-4 block text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Optional: paste syllabus text to override the selected unit</label>
         <textarea id="predictor-syllabus" maxLength={8000} value={customSyllabus} onChange={(event) => setCustomSyllabus(event.currentTarget.value)} className="mt-2 min-h-32 w-full resize-y rounded-xl border border-input bg-background px-3.5 py-3 text-sm leading-relaxed outline-hidden placeholder:text-muted-foreground focus:border-ring focus:ring-3 focus:ring-ring/20" placeholder="Paste unit outcomes, topics, or a complete syllabus excerpt…" />
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">Predictions use syllabus coverage only—not leaked papers or past-exam data. Use them to prioritize revision, not as a guarantee.</p>
+          <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">Predictions are practice suggestions, not actual exam questions.</p>
           <button type="button" disabled={loading} onClick={generate} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-wait disabled:opacity-60">
             {loading ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" /> : <Sparkles aria-hidden="true" className="h-4 w-4" />}
             {loading ? "Predicting questions…" : "Predict Important Questions"}
