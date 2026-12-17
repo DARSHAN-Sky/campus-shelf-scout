@@ -48,7 +48,7 @@ export function BookFinder({ onSuggestBook }: { onSuggestBook: (query: string) =
 
   useEffect(() => {
     const query = appliedSearch.trim().slice(0, 200);
-    if (!globalOpenSearch || !query || bookMatches.length > 0) {
+    if (!globalOpenSearch || !query) {
       setOpenResults([]);
       setOpenSearchStatus("idle");
       return;
@@ -56,14 +56,14 @@ export function BookFinder({ onSuggestBook }: { onSuggestBook: (query: string) =
     const controller = new AbortController();
     setOpenSearchStatus("loading");
     setOpenResults([]);
-    fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&fields=key,title,author_name,ia,ebook_access`, { signal: controller.signal })
+    fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&fields=key,title,author_name,ia,ebook_access&limit=12`, { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error("Open Library search unavailable");
         return response.json() as Promise<{ docs?: OpenLibraryDocument[] }>;
       })
       .then((data) => {
         const readable = (data.docs ?? []).filter((doc) => doc.title && doc.ia?.[0] && (doc.ebook_access === "public" || doc.ebook_access === "borrowable"));
-        setOpenResults(readable.slice(0, 6));
+        setOpenResults(readable);
         setOpenSearchStatus("ready");
       })
       .catch((error: unknown) => {
@@ -71,7 +71,7 @@ export function BookFinder({ onSuggestBook }: { onSuggestBook: (query: string) =
         setOpenSearchStatus("error");
       });
     return () => controller.abort();
-  }, [appliedSearch, bookMatches.length, globalOpenSearch]);
+  }, [appliedSearch, globalOpenSearch]);
 
   async function handlePdfUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
@@ -149,7 +149,7 @@ export function BookFinder({ onSuggestBook }: { onSuggestBook: (query: string) =
       </form>
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
-        <div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><Globe2 aria-hidden="true" className="h-4 w-4" /></span><div><p className="text-sm font-semibold">Search Global Open eBooks</p><p className="mt-0.5 text-[0.68rem] text-muted-foreground">Automatically searches Open Library when no campus title matches.</p></div></div>
+        <div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><Globe2 aria-hidden="true" className="h-4 w-4" /></span><div><p className="text-sm font-semibold">Search Global Open eBooks</p><p className="mt-0.5 text-[0.68rem] text-muted-foreground">Also searches Open Library for your search text.</p></div></div>
         <button type="button" role="switch" aria-label="Search Global Open eBooks" aria-checked={globalOpenSearch} onClick={() => setGlobalOpenSearch((current) => !current)} className={`settings-switch ${globalOpenSearch ? "is-on" : ""}`}><span className="settings-switch-thumb" /></button>
       </div>
 
@@ -189,8 +189,8 @@ export function BookFinder({ onSuggestBook }: { onSuggestBook: (query: string) =
                     {showFallback && (
                       <div className="ebook-fallback mt-4 rounded-xl border border-success/30 bg-success/10 p-3.5">
                         <div className="flex items-start gap-2.5"><CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-success" /><div><p className="text-xs font-bold text-success">Instant eBook Fallback Available</p><p className="mt-1 text-[0.68rem] leading-relaxed text-muted-foreground">{book.ebookFormat} · {book.ebookSize} · no physical wait</p></div></div>
-                        <div className="mt-3 grid grid-cols-2 gap-2"><a href={book.ebookDownloadUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-success px-2 text-[0.68rem] font-bold text-success-foreground transition-colors hover:bg-success/90">Download {book.ebookFormat}<Download aria-hidden="true" className="h-3.5 w-3.5" /></a><a href={book.ebookPreviewUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-success/30 bg-card px-2 text-[0.68rem] font-bold text-success transition-colors hover:bg-success/5">Read Online<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /></a></div>
-                        <p className="mt-2 text-[0.6rem] leading-relaxed text-muted-foreground">Demo eBook record; links check this title's real availability on Open Library.</p>
+                        <div className="mt-3 grid grid-cols-2 gap-2"><a href={book.ebookDownloadUrl} target="_blank" download className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-success px-2 text-[0.68rem] font-bold text-success-foreground transition-colors hover:bg-success/90">Download {book.ebookFormat}<Download aria-hidden="true" className="h-3.5 w-3.5" /></a><a href={book.ebookPreviewUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-success/30 bg-card px-2 text-[0.68rem] font-bold text-success transition-colors hover:bg-success/5">Read Online<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /></a></div>
+                        <p className="mt-2 text-[0.6rem] leading-relaxed text-muted-foreground">Demo: opens a sample PDF, not the actual book.</p>
                       </div>
                     )}
                   </article>
@@ -201,15 +201,15 @@ export function BookFinder({ onSuggestBook }: { onSuggestBook: (query: string) =
             <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-10 text-center"><Search aria-hidden="true" className="mx-auto h-7 w-7 text-muted-foreground" /><h3 className="mt-3 text-sm font-semibold">No close campus catalog matches</h3><p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">Try a different topic, enable global open eBooks, or suggest this title for purchase below.</p></div>
           )}
 
-          {globalOpenSearch && appliedSearch && bookMatches.length === 0 && (
+          {globalOpenSearch && appliedSearch && (
             <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-              <div className="flex items-center gap-3"><Globe2 aria-hidden="true" className="h-5 w-5 text-primary" /><div><h3 className="text-sm font-semibold">Open Library editions</h3><p className="mt-1 text-xs text-muted-foreground">Real readable editions from Open Library for “{appliedSearch.slice(0, 80)}”.</p></div></div>
+              <div className="flex items-center gap-3"><Globe2 aria-hidden="true" className="h-5 w-5 text-primary" /><div><h3 className="text-sm font-semibold">Open Library editions</h3><p className="mt-1 text-xs text-muted-foreground">Free or borrowable editions from Open Library for “{appliedSearch.slice(0, 80)}”.</p></div></div>
               {openSearchStatus === "loading" && <p role="status" className="mt-5 flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground"><LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />Searching open editions…</p>}
               {openSearchStatus === "error" && <p role="alert" className="mt-4 rounded-xl bg-destructive/10 p-3 text-xs text-destructive">Open Library could not be reached. Check your connection and search again.</p>}
               {openSearchStatus === "ready" && openResults.length === 0 && <p className="mt-4 rounded-xl bg-muted p-3 text-xs text-muted-foreground">No free readable editions were returned for this search.</p>}
               <div className="mt-4 grid gap-3 sm:grid-cols-2">{openResults.map((doc) => {
                 const archiveId = doc.ia?.[0] ?? "";
-                return <a key={doc.key ?? archiveId} href={`https://archive.org/details/${encodeURIComponent(archiveId)}`} target="_blank" rel="noreferrer" className="rounded-xl border border-border bg-background p-4 transition-colors hover:border-primary/40"><div className="flex items-start justify-between gap-2"><BookOpen aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" /><span className="rounded-full bg-success/10 px-2 py-1 text-[0.6rem] font-semibold text-success">{doc.ebook_access === "public" ? "Free to read" : "Borrow online"}</span></div><p className="mt-2 text-sm font-semibold leading-snug">{doc.title}</p><p className="mt-1 text-xs text-muted-foreground">{doc.author_name?.join(", ") || "Author not listed"}</p><span className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">Open readable edition<ExternalLink aria-hidden="true" className="h-3 w-3" /></span></a>;
+                return <a key={doc.key ?? archiveId} href={doc.ebook_access === "public" ? `https://archive.org/details/${encodeURIComponent(archiveId)}` : `https://openlibrary.org${doc.key}`} target="_blank" rel="noreferrer" className="rounded-xl border border-border bg-background p-4 transition-colors hover:border-primary/40"><div className="flex items-start justify-between gap-2"><BookOpen aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" /><span className="rounded-full bg-success/10 px-2 py-1 text-[0.6rem] font-semibold text-success">{doc.ebook_access === "public" ? "Read Free" : "Borrow on Open Library"}</span></div><p className="mt-2 text-sm font-semibold leading-snug">{doc.title}</p><p className="mt-1 text-xs text-muted-foreground">{doc.author_name?.join(", ") || "Author not listed"}</p><span className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">{doc.ebook_access === "public" ? "Read Free" : "Borrow on Open Library"}<ExternalLink aria-hidden="true" className="h-3 w-3" /></span></a>;
               })}</div>
             </div>
           )}
