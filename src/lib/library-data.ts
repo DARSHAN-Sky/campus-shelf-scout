@@ -14,15 +14,10 @@ export interface LibraryBook {
   ebookDownloadUrl: string;
 }
 
-function openLibraryTitleSearch(title: string): string {
-  return `https://openlibrary.org/search?q=${encodeURIComponent(title)}`;
-}
-
 function createBook(
   book: Omit<LibraryBook, "ebookPreviewUrl" | "ebookDownloadUrl">,
 ): LibraryBook {
-  const searchUrl = openLibraryTitleSearch(book.title);
-  return { ...book, ebookPreviewUrl: searchUrl, ebookDownloadUrl: searchUrl };
+  return { ...book, ebookFormat: "PDF", ebookSize: "1 KB sample", ebookPreviewUrl: "/sample-ebook.pdf", ebookDownloadUrl: "/sample-ebook.pdf" };
 }
 
 export const libraryCatalog: LibraryBook[] = [
